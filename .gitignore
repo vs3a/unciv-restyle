@@ -1,0 +1,5 @@
+# extracted game assets, AI sheets and intermediate renders (large, regenerable)
+work/
+# style reference image (third-party preview, not ours to redistribute)
+refs/
+__pycache__/
