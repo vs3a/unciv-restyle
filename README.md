@@ -1,5 +1,16 @@
 # Unciv Restyle
 
+## Trước / sau
+
+![Bản đồ](docs/preview_map.jpg)
+
+![Unit](docs/preview_units.jpg)
+
+![Tài nguyên](docs/preview_resources.jpg)
+
+Tạo lại ảnh bằng: `python scripts/make_preview.py work/out_full4`
+
+
 Restyle sprites của Unciv (tileset HexaRealm + unitset AbsoluteUnits) bằng Nano Banana 2.1 trên Magnific.
 
 Magnific: project "Unciv Restyle", Space "Unciv Sprite Restyle"
