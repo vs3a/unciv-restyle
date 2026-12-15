@@ -31,30 +31,35 @@ MAP = {
 }
 
 
-def load(root, region, scale=S):
+def load(root, region):
+    """Sprite scaled like Unciv draws it: width normalised to the hex width, aspect kept."""
     p = root / f"{region}.png"
     if not p.exists():
         return None
     im = Image.open(p).convert("RGBA")
-    # every sprite is drawn at hex scale whatever its pixel size, like Unciv does (width-normalised)
-    o = Image.open(OLD / f"{region}.png")
-    return im.resize((o.width * scale, o.height * scale), Image.LANCZOS)
+    return im.resize((W, round(im.height * W / im.width)), Image.LANCZOS)
+
+
+def put_centered(img, sp, x, y):
+    img.alpha_composite(sp, (x + (W - sp.width) // 2, y + (H - sp.height) // 2))
 
 
 def render_map(root):
     cols = max(c for c, _ in MAP) + 1
     rows = max(r for _, r in MAP) + 1
     img = Image.new("RGBA", (DX * (cols - 1) + W, DY * rows + DY // 2), BG)
-    for (c, r), (layers, unit) in sorted(MAP.items(), key=lambda kv: (kv[0][1], kv[0][0] % 2)):
-        x, y = c * DX, r * DY + (DY // 2 if c % 2 else 0)
-        for name in layers:
+    pos = {k: (k[0] * DX, k[1] * DY + (DY // 2 if k[0] % 2 else 0)) for k in MAP}
+    order = sorted(MAP, key=lambda k: (pos[k][1], pos[k][0]))  # top to bottom, like the game
+    for k in order:  # terrain, features, improvements
+        for name in MAP[k][0]:
             sp = load(root, T + name)
             if sp:
-                img.alpha_composite(sp, (x, y))
-        if unit:
-            sp = load(root, U + unit)
+                put_centered(img, sp, *pos[k])
+    for k in order:  # units on top
+        if MAP[k][1]:
+            sp = load(root, U + MAP[k][1])
             if sp:
-                img.alpha_composite(sp, (x + (W - sp.width) // 2, y + (H - sp.height) // 2 - 8 * S))
+                put_centered(img, sp, *pos[k])
     return img
 
 
@@ -63,12 +68,13 @@ def render_grid(root, regions, base, cols=6):
     img = Image.new("RGBA", (cols * (W + 8), rows * (H + 8)), BG)
     for i, reg in enumerate(regions):
         x, y = (i % cols) * (W + 8), (i // cols) * (H + 8)
-        b = load(root, T + base)
+        b = load(root, T + (base(reg) if callable(base) else base))
         if b:
-            img.alpha_composite(b, (x, y))
+            put_centered(img, b, x, y)
         sp = load(root, reg)
-        if sp:
-            img.alpha_composite(sp, (x + (W - sp.width) // 2, y + (H - sp.height) // 2))
+        if sp and sp.getbbox():
+            sp = sp.crop(sp.getbbox())  # grid view: centre the visible sprite, not its canvas
+            put_centered(img, sp, x, y)
     return img
 
 
@@ -101,7 +107,9 @@ def main():
     res = ["Fish", "Whales", "Pearls", "Crab", "Atoll", "OilS", "Cattle", "Sheep", "Horses",
            "Iron", "Gold Ore", "Gems", "Wine", "Spices", "Silk", "Marble", "Stone", "Ivory"]
     res = [T + r for r in res if (OLD / f"{T}{r}.png").exists()]
-    side_by_side(render_grid(OLD, res, "Plains"), render_grid(NEW, res, "Plains"),
+    sea = ("Fish", "Whales", "Pearls", "Crab", "Atoll", "OilS")
+    ground = lambda reg: "Coast" if reg.endswith(sea) else "Plains"
+    side_by_side(render_grid(OLD, res, ground), render_grid(NEW, res, ground),
                  "Resources").convert("RGB").save(OUT / "preview_resources.jpg", quality=90)
     print("written:", sorted(p.name for p in OUT.glob("preview_*")))
 
